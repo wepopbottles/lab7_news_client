@@ -21,6 +21,7 @@ class NewsState extends ChangeNotifier {
   String query = '';
 
   int page = 1;
+  int _feedGeneration = 0;
 
   static const int pageSize = 10;
 
@@ -36,9 +37,7 @@ class NewsState extends ChangeNotifier {
     return favorites.containsKey(article.url);
   }
 
-  Future<void> loadNews({
-    bool refresh = false,
-  }) async {
+  Future<void> loadNews({bool refresh = false}) async {
     if (isLoading || isLoadingMore) {
       return;
     }
@@ -48,25 +47,7 @@ class NewsState extends ChangeNotifier {
       hasMore = true;
     }
 
-    isLoading = true;
-    errorMessage = null;
-
-    notifyListeners();
-
-    try {
-      final result = await repository.getNews(
-        category: category,
-        query: query,
-        page: page,
-      );
-
-      _applyPage(result, replaceArticles: refresh || page == 1);
-    } catch (e) {
-      errorMessage = e.toString();
-    }
-
-    isLoading = false;
-    notifyListeners();
+    await _loadPage(replaceArticles: refresh || page == 1);
   }
 
   Future<void> loadMore() async {
@@ -74,23 +55,36 @@ class NewsState extends ChangeNotifier {
       return;
     }
 
-    isLoadingMore = true;
-    errorMessage = null;
+    await _loadPage(replaceArticles: false, loadMore: true);
+  }
 
+  Future<void> _loadPage({
+    required bool replaceArticles,
+    bool loadMore = false,
+  }) async {
+    final generation = _feedGeneration;
+    final request = (category: category, query: query, page: page);
+
+    isLoading = !loadMore;
+    isLoadingMore = loadMore;
+    errorMessage = null;
     notifyListeners();
 
     try {
       final result = await repository.getNews(
-        category: category,
-        query: query,
-        page: page,
+        category: request.category,
+        query: request.query,
+        page: request.page,
       );
 
-      _applyPage(result, replaceArticles: false);
+      if (generation != _feedGeneration) return;
+      _applyPage(result, replaceArticles: replaceArticles);
     } catch (e) {
+      if (generation != _feedGeneration) return;
       errorMessage = e.toString();
     }
 
+    isLoading = false;
     isLoadingMore = false;
     notifyListeners();
   }
@@ -119,13 +113,27 @@ class NewsState extends ChangeNotifier {
     category = newCategory;
     query = '';
 
-    await loadNews(refresh: true);
+    await _reloadForNewFilter();
   }
 
   Future<void> searchNews(String newQuery) async {
     query = newQuery.trim();
 
-    await loadNews(refresh: true);
+    await _reloadForNewFilter();
+  }
+
+  Future<void> _reloadForNewFilter() {
+    _feedGeneration++;
+    articles = [];
+    isLoading = false;
+    isLoadingMore = false;
+    return loadNews(refresh: true);
+  }
+
+  @override
+  void dispose() {
+    _feedGeneration++;
+    super.dispose();
   }
 
   Future<void> toggleFavorite(NewsArticle article) async {
