@@ -43,7 +43,7 @@ classDiagram
 
 ### Стало
 
-Диаграмма показывает все девять классов, два перечисления и общий размер страницы по коду из `lib/` на коммите `fcdab57` ветки `final/refactored`.
+Диаграмма показывает все девять классов, два перечисления и общий размер страницы по коду из `lib/` на коммите `cefa0be` ветки `final/refactored`.
 
 ```mermaid
 classDiagram
@@ -52,7 +52,10 @@ classDiagram
     class NewsScreen
     class NewsScreenState["_NewsScreenState"]
     class NewsCard
-    class NewsState
+    class NewsState {
+        -int _feedGeneration
+        -_loadPage()
+    }
     class NewsRepository
     class NewsApiClient
     class NewsArticle
@@ -85,9 +88,9 @@ classDiagram
     FavoritesStorage ..> NewsArticle
 ```
 
-Экран использует типизированные вкладки и категории. `NewsState` обрабатывает страницы ленты общим методом, предоставляет коллекции для чтения и делегирует хранение избранного в `FavoritesStorage`. Клиент GNews и состояние используют один размер страницы.
+Экран использует типизированные вкладки и категории. `NewsState` обрабатывает страницы ленты общим методом, предоставляет коллекции для чтения и делегирует хранение избранного в `FavoritesStorage`. При смене фильтра состояние сразу запрашивает первую страницу. Номер поколения ленты позволяет игнорировать запоздалые ответы и ошибки. Клиент GNews и состояние используют один размер страницы.
 
-[Исходники после рефакторинга](https://github.com/wepopbottles/lab7_news_client/tree/fcdab57f6a7b5146f570b084d9e5a1f83077022c/lib)
+[Исходники после рефакторинга](https://github.com/wepopbottles/lab7_news_client/tree/cefa0be113953dd139a0e56578e5153b6d974d57/lib)
 
 ## Запахи кода в исходной версии
 
