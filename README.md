@@ -1,18 +1,73 @@
-# lab7_news_client
+# Клиент новостей
 
-A new Flutter project.
+> **Лабораторная работа по дисциплине «Рефакторинг программного обеспечения»**
 
-## Getting Started
+## Описание проекта
 
-This project is a starting point for a Flutter application.
+Flutter-приложение загружает новости из GNews, показывает ленту с категориями, ищет статьи по запросу и подгружает страницы при прокрутке. Статьи можно сохранить в избранном и открыть во внешнем браузере.
 
-A few resources to get you started if this is your first Flutter project:
+**Цель работы** — восстановить исходную архитектуру, выявить запахи кода и проверить поведение приложения до и после рефакторинга.
 
-- [Learn Flutter](https://docs.flutter.dev/get-started/learn-flutter)
-- [Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Flutter learning resources](https://docs.flutter.dev/reference/learning-resources)
+## Диаграммы классов
 
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
-# lab7_news_client
+### Было
+
+Диаграмма показывает все восемь классов приложения из `lib/` на первом коммите `241b9b9` и основные связи между ними.
+
+```mermaid
+classDiagram
+    direction TB
+    class MyApp
+    class NewsScreen
+    class NewsScreenState["_NewsScreenState"]
+    class NewsCard
+    class NewsState
+    class NewsRepository
+    class NewsApiClient
+    class NewsArticle
+
+    MyApp ..> NewsScreen
+    NewsScreen ..> NewsScreenState
+    NewsScreenState *-- NewsState
+    NewsScreenState ..> NewsCard
+    NewsState *-- NewsRepository
+    NewsState --> NewsArticle
+    NewsRepository *-- NewsApiClient
+    NewsApiClient ..> NewsArticle
+    NewsCard --> NewsArticle
+```
+
+`main()` запускает `MyApp`. Экран передаёт выбранную категорию, запрос и команды загрузки в `NewsState` и показывает статьи через `NewsCard`. Репозиторий делегирует запрос API-клиенту, который преобразует ответ GNews в объекты `NewsArticle`. Состояние также читает и сохраняет избранное через `SharedPreferences`.
+
+[Исходники диаграммы](https://github.com/wepopbottles/lab7_news_client/tree/241b9b9e1f998b69d038721603a4c1851616f18f/lib)
+
+## Запахи кода в исходной версии
+
+Каждая строка соответствует одному будущему Issue. Несколько проявлений одного запаха можно показать в отдельных блоках кода до и после.
+
+| № | Запах | Где проявляется и что можно изменить |
+| --- | --- | --- |
+| 1 | Повторяющийся код | `NewsState.loadNews()` и `loadMore()` повторяют загрузку страницы, добавление статей без дублей по URL и обновление признака продолжения и номера страницы. Вынести общую обработку страницы, сохранив условия замены и дополнения ленты. |
+| 2 | Одержимость элементарными типами | В `_NewsScreenState` категории представлены картами с ключами `name` и `value`, а вкладки определяются числовым индексом. Ввести тип категории с подписью и кодом для GNews, а индекс вкладки преобразовывать в типизированное значение на границе виджета. |
+| 3 | Нарушение инкапсуляции | Публичные `NewsState.articles` и `favorites` можно заменить или изменить в обход уведомлений экрана и сохранения избранного. Сделать коллекции приватными и предоставить доступ для чтения. |
+| 4 | Смешение обязанностей | `NewsState` управляет загрузкой и фильтрами и одновременно кодирует избранные статьи в JSON и пишет их в `SharedPreferences`. Вынести хранение, сохранив ключ `favorite_articles` и формат записи. |
+| 5 | Длинный метод | `NewsCard.build()` собирает большое изображение, миниатюру, текст и действия внутри одного дерева виджетов. Выделить именованные методы для частей карточки. |
+| 6 | Магические числа | `NewsApiClient.fetchNews()` передаёт `max: '10'`, а `NewsState.pageSize` отдельно задаёт ожидаемый размер страницы. Задать размер в одном месте. Порог догрузки в `300` пикселей в `_NewsScreenState.initState()` выразить именованной константой. |
+
+В первом коммите есть отдельный дефект: при смене категории или запроса во время загрузки новый запрос может быть пропущен, а экран покажет статьи по старому фильтру. В истории `main` уже есть [исправление устаревшей выдачи](https://github.com/wepopbottles/lab7_news_client/commit/79d9a991cb7fc22134982c1b94276452ce3c14c5) и [выделение обработки страницы из предыдущего цикла](https://github.com/wepopbottles/lab7_news_client/commit/9f94bef78177bdd228bf60d88cd101ece138242f).
+
+## Инструкция по запуску
+
+Нужен Flutter SDK с Dart 3.13.7 или совместимой версией Dart 3, устройство или эмулятор и доступ к GNews. Для запросов приложению нужен ключ GNews.
+
+```bash
+flutter pub get
+flutter run
+```
+
+### Проверка
+
+```bash
+flutter test
+flutter analyze
+```
