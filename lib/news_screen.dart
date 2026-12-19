@@ -22,6 +22,8 @@ enum _NewsTab {
 }
 
 class _NewsScreenState extends State<NewsScreen> {
+  static const double _loadMoreThreshold = 300;
+
   late NewsState newsState;
 
   final ScrollController scrollController = ScrollController();
@@ -48,7 +50,7 @@ class _NewsScreenState extends State<NewsScreen> {
       }
 
       if (scrollController.position.pixels >=
-          scrollController.position.maxScrollExtent - 300) {
+          scrollController.position.maxScrollExtent - _loadMoreThreshold) {
         newsState.loadMore();
       }
     });
