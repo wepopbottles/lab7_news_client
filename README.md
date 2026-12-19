@@ -41,6 +41,54 @@ classDiagram
 
 [Исходники диаграммы](https://github.com/wepopbottles/lab7_news_client/tree/241b9b9e1f998b69d038721603a4c1851616f18f/lib)
 
+### Стало
+
+Диаграмма показывает все девять классов, два перечисления и общий размер страницы по коду из `lib/` на коммите `fcdab57` ветки `final/refactored`.
+
+```mermaid
+classDiagram
+    direction TB
+    class MyApp
+    class NewsScreen
+    class NewsScreenState["_NewsScreenState"]
+    class NewsCard
+    class NewsState
+    class NewsRepository
+    class NewsApiClient
+    class NewsArticle
+    class FavoritesStorage
+    class NewsCategory {
+        <<enumeration>>
+    }
+    class NewsTab["_NewsTab"] {
+        <<enumeration>>
+    }
+    class NewsPagination["news_pagination.dart"] {
+        newsPageSize
+    }
+
+    MyApp ..> NewsScreen
+    NewsScreen ..> NewsScreenState
+    NewsScreenState *-- NewsState
+    NewsScreenState ..> NewsCard
+    NewsScreenState --> NewsTab
+    NewsScreenState ..> NewsCategory
+    NewsCard --> NewsArticle
+    NewsState --> NewsCategory
+    NewsState --> NewsArticle
+    NewsState *-- FavoritesStorage
+    NewsState *-- NewsRepository
+    NewsState ..> NewsPagination
+    NewsRepository *-- NewsApiClient
+    NewsApiClient ..> NewsPagination
+    NewsApiClient ..> NewsArticle
+    FavoritesStorage ..> NewsArticle
+```
+
+Экран использует типизированные вкладки и категории. `NewsState` обрабатывает страницы ленты общим методом, предоставляет коллекции для чтения и делегирует хранение избранного в `FavoritesStorage`. Клиент GNews и состояние используют один размер страницы.
+
+[Исходники после рефакторинга](https://github.com/wepopbottles/lab7_news_client/tree/fcdab57f6a7b5146f570b084d9e5a1f83077022c/lib)
+
 ## Запахи кода в исходной версии
 
 Каждая строка соответствует одному будущему Issue. Несколько проявлений одного запаха можно показать в отдельных блоках кода до и после.
