@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'package:http/http.dart' as http;
 import 'news_article.dart';
+import 'news_pagination.dart';
 
 class NewsApiClient {
   final String apiKey = 'd46ea66fc1a3f484d9b667d5c8532f71';
@@ -19,7 +20,7 @@ class NewsApiClient {
     Map<String, String> parameters = {
       'lang': 'ru',
       'country': 'ru',
-      'max': '10',
+      'max': newsPageSize.toString(),
       'page': page.toString(),
       'apikey': apiKey,
     };

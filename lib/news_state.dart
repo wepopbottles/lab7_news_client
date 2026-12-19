@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'favorites_storage.dart';
 import 'news_article.dart';
 import 'news_category.dart';
+import 'news_pagination.dart';
 import 'news_repository.dart';
 
 class NewsState extends ChangeNotifier {
@@ -29,7 +30,7 @@ class NewsState extends ChangeNotifier {
 
   int page = 1;
 
-  static const int pageSize = 10;
+  static const int pageSize = newsPageSize;
 
   NewsState() {
     loadFavorites();

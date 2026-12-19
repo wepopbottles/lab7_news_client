@@ -1,0 +1,1 @@
+const newsPageSize = 10;
