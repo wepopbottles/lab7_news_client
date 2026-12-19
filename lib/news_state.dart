@@ -60,25 +60,7 @@ class NewsState extends ChangeNotifier {
         page: page,
       );
 
-      if (refresh || page == 1) {
-        articles = result;
-      } else {
-        for (final article in result) {
-          final alreadyExists = articles.any(
-            (item) => item.url == article.url,
-          );
-
-          if (!alreadyExists) {
-            articles.add(article);
-          }
-        }
-      }
-
-      hasMore = result.length == pageSize;
-
-      if (result.isNotEmpty) {
-        page++;
-      }
+      _applyPage(result, replaceArticles: refresh || page == 1);
     } catch (e) {
       errorMessage = e.toString();
     }
@@ -104,27 +86,33 @@ class NewsState extends ChangeNotifier {
         page: page,
       );
 
-      for (final article in result) {
-        final alreadyExists = articles.any(
-          (item) => item.url == article.url,
-        );
-
-        if (!alreadyExists) {
-          articles.add(article);
-        }
-      }
-
-      hasMore = result.length == pageSize;
-
-      if (result.isNotEmpty) {
-        page++;
-      }
+      _applyPage(result, replaceArticles: false);
     } catch (e) {
       errorMessage = e.toString();
     }
 
     isLoadingMore = false;
     notifyListeners();
+  }
+
+  void _applyPage(List<NewsArticle> result, {required bool replaceArticles}) {
+    if (replaceArticles) {
+      articles = result;
+    } else {
+      for (final article in result) {
+        final alreadyExists = articles.any((item) => item.url == article.url);
+
+        if (!alreadyExists) {
+          articles.add(article);
+        }
+      }
+    }
+
+    hasMore = result.length == pageSize;
+
+    if (result.isNotEmpty) {
+      page++;
+    }
   }
 
   Future<void> changeCategory(String newCategory) async {
