@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'news_article.dart';
+import 'news_category.dart';
 import 'news_state.dart';
 import 'news_card.dart';
 
@@ -10,6 +11,16 @@ class NewsScreen extends StatefulWidget {
   State<NewsScreen> createState() => _NewsScreenState();
 }
 
+enum _NewsTab {
+  news('Новости', Icons.article),
+  favorites('Избранное', Icons.favorite);
+
+  const _NewsTab(this.label, this.icon);
+
+  final String label;
+  final IconData icon;
+}
+
 class _NewsScreenState extends State<NewsScreen> {
   late NewsState newsState;
 
@@ -17,18 +28,7 @@ class _NewsScreenState extends State<NewsScreen> {
   final TextEditingController searchController =
       TextEditingController();
 
-  int selectedTab = 0;
-
-  final List<Map<String, String>> categories = [
-    {'name': 'Все', 'value': 'general'},
-    {'name': 'Мир', 'value': 'world'},
-    {'name': 'Россия', 'value': 'nation'},
-    {'name': 'Бизнес', 'value': 'business'},
-    {'name': 'Технологии', 'value': 'technology'},
-    {'name': 'Спорт', 'value': 'sports'},
-    {'name': 'Наука', 'value': 'science'},
-    {'name': 'Здоровье', 'value': 'health'},
-  ];
+  _NewsTab selectedTab = _NewsTab.news;
 
   @override
   void initState() {
@@ -43,7 +43,7 @@ class _NewsScreenState extends State<NewsScreen> {
         return;
       }
 
-      if (selectedTab != 0) {
+      if (selectedTab != _NewsTab.news) {
         return;
       }
 
@@ -70,31 +70,26 @@ class _NewsScreenState extends State<NewsScreen> {
       builder: (context, child) {
         return Scaffold(
           appBar: AppBar(
-            title: Text(
-              selectedTab == 0 ? 'Новости' : 'Избранное',
-            ),
+            title: Text(selectedTab.label),
           ),
 
-          body: selectedTab == 0
+          body: selectedTab == _NewsTab.news
               ? buildNewsPage()
               : buildFavoritesPage(),
 
           bottomNavigationBar: BottomNavigationBar(
-            currentIndex: selectedTab,
+            currentIndex: selectedTab.index,
             onTap: (index) {
               setState(() {
-                selectedTab = index;
+                selectedTab = _NewsTab.values[index];
               });
             },
-            items: const [
-              BottomNavigationBarItem(
-                icon: Icon(Icons.article),
-                label: 'Новости',
-              ),
-              BottomNavigationBarItem(
-                icon: Icon(Icons.favorite),
-                label: 'Избранное',
-              ),
+            items: [
+              for (final tab in _NewsTab.values)
+                BottomNavigationBarItem(
+                  icon: Icon(tab.icon),
+                  label: tab.label,
+                ),
             ],
           ),
         );
@@ -134,24 +129,21 @@ class _NewsScreenState extends State<NewsScreen> {
           height: 45,
           child: ListView(
             scrollDirection: Axis.horizontal,
-            children: categories.map((item) {
-              final isSelected =
-                  newsState.category == item['value'];
+            children: NewsCategory.values.map((category) {
+              final isSelected = newsState.category == category;
 
               return Padding(
                 padding: const EdgeInsets.symmetric(
                   horizontal: 4,
                 ),
                 child: ChoiceChip(
-                  label: Text(item['name']!),
+                  label: Text(category.label),
                   selected: isSelected,
                   onSelected: (selected) {
                     if (selected) {
                       searchController.clear();
 
-                      newsState.changeCategory(
-                        item['value']!,
-                      );
+                      newsState.changeCategory(category);
                     }
                   },
                 ),

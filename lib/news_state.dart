@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'news_article.dart';
+import 'news_category.dart';
 import 'news_repository.dart';
 
 class NewsState extends ChangeNotifier {
@@ -17,7 +18,7 @@ class NewsState extends ChangeNotifier {
 
   String? errorMessage;
 
-  String category = 'general';
+  NewsCategory category = NewsCategory.general;
   String query = '';
 
   int page = 1;
@@ -55,7 +56,7 @@ class NewsState extends ChangeNotifier {
 
     try {
       final result = await repository.getNews(
-        category: category,
+        category: category.apiCode,
         query: query,
         page: page,
       );
@@ -81,7 +82,7 @@ class NewsState extends ChangeNotifier {
 
     try {
       final result = await repository.getNews(
-        category: category,
+        category: category.apiCode,
         query: query,
         page: page,
       );
@@ -115,7 +116,7 @@ class NewsState extends ChangeNotifier {
     }
   }
 
-  Future<void> changeCategory(String newCategory) async {
+  Future<void> changeCategory(NewsCategory newCategory) async {
     category = newCategory;
     query = '';
 
