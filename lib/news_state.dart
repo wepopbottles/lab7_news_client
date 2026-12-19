@@ -1,3 +1,4 @@
+import 'dart:collection';
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -8,9 +9,12 @@ import 'news_repository.dart';
 class NewsState extends ChangeNotifier {
   final NewsRepository repository = NewsRepository();
 
-  List<NewsArticle> articles = [];
+  List<NewsArticle> _articles = [];
 
-  Map<String, NewsArticle> favorites = {};
+  final Map<String, NewsArticle> _favorites = {};
+
+  List<NewsArticle> get articles => UnmodifiableListView(_articles);
+  Map<String, NewsArticle> get favorites => UnmodifiableMapView(_favorites);
 
   bool isLoading = false;
   bool isLoadingMore = false;
@@ -30,11 +34,11 @@ class NewsState extends ChangeNotifier {
   }
 
   List<NewsArticle> get favoriteArticles {
-    return favorites.values.toList();
+    return _favorites.values.toList();
   }
 
   bool isFavorite(NewsArticle article) {
-    return favorites.containsKey(article.url);
+    return _favorites.containsKey(article.url);
   }
 
   Future<void> loadNews({
@@ -98,13 +102,13 @@ class NewsState extends ChangeNotifier {
 
   void _applyPage(List<NewsArticle> result, {required bool replaceArticles}) {
     if (replaceArticles) {
-      articles = result;
+      _articles = List.of(result);
     } else {
       for (final article in result) {
-        final alreadyExists = articles.any((item) => item.url == article.url);
+        final alreadyExists = _articles.any((item) => item.url == article.url);
 
         if (!alreadyExists) {
-          articles.add(article);
+          _articles.add(article);
         }
       }
     }
@@ -130,15 +134,15 @@ class NewsState extends ChangeNotifier {
   }
 
   Future<void> toggleFavorite(NewsArticle article) async {
-    if (favorites.containsKey(article.url)) {
-      favorites.remove(article.url);
+    if (_favorites.containsKey(article.url)) {
+      _favorites.remove(article.url);
     } else {
-      favorites[article.url] = article;
+      _favorites[article.url] = article;
     }
 
     final prefs = await SharedPreferences.getInstance();
 
-    final savedArticles = favorites.values.map((article) {
+    final savedArticles = _favorites.values.map((article) {
       return article.toJson();
     }).toList();
 
@@ -164,7 +168,7 @@ class NewsState extends ChangeNotifier {
     for (final item in savedArticles) {
       final article = NewsArticle.fromJson(item);
 
-      favorites[article.url] = article;
+      _favorites[article.url] = article;
     }
 
     notifyListeners();

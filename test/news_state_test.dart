@@ -64,8 +64,7 @@ void main() {
     await state.loadNews();
   }
 
-  test('first full page replaces articles and advances to page two', () async {
-    state.articles = [article(99)];
+  test('first full page loads articles and advances to page two', () async {
     await loadFullFirstPage();
 
     expect(
@@ -75,6 +74,23 @@ void main() {
     expect(state.hasMore, isTrue);
     expect(state.page, 2);
     expect(repository.requestedPages, [1]);
+  });
+
+  test('articles and favorites are exposed only for reading', () async {
+    final first = article(1);
+    final response = [first];
+    repository.respondWith(response);
+    await state.loadNews();
+
+    expect(state.articles.clear, throwsUnsupportedError);
+    response.clear();
+    expect(state.articles, [first]);
+
+    await state.toggleFavorite(first);
+    expect(state.favorites, {first.url: first});
+    expect(() => state.favorites.remove(first.url), throwsUnsupportedError);
+    await state.toggleFavorite(first);
+    expect(state.favorites, isEmpty);
   });
 
   test('refresh replaces articles and requests page one again', () async {
