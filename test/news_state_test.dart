@@ -3,6 +3,7 @@ import 'dart:collection';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lab7_news_client/news_article.dart';
+import 'package:lab7_news_client/news_category.dart';
 import 'package:lab7_news_client/news_repository.dart';
 import 'package:lab7_news_client/news_state.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -17,7 +18,10 @@ NewsArticle article(int id) => NewsArticle(
 );
 
 class TestRepository implements NewsRepository {
-  final requestedPages = <int>[];
+  final requests = <({String category, String query, int page})>[];
+
+  List<int> get requestedPages =>
+      requests.map((request) => request.page).toList();
   final responses = Queue<Future<List<NewsArticle>> Function()>();
 
   void respondWith(List<NewsArticle> articles) {
@@ -33,7 +37,7 @@ class TestRepository implements NewsRepository {
     required String query,
     required int page,
   }) {
-    requestedPages.add(page);
+    requests.add((category: category, query: query, page: page));
     return responses.removeFirst()();
   }
 }
@@ -187,4 +191,83 @@ void main() {
     expect(state.hasMore, isFalse);
     expect(state.page, 1);
   });
+
+  test('changing category replaces an in-flight first page', () async {
+    final oldResponse = Completer<List<NewsArticle>>();
+    repository.responses.add(() => oldResponse.future);
+    final oldLoad = state.loadNews();
+
+    final latest = article(99);
+    repository.respondWith([latest]);
+    await state.changeCategory(NewsCategory.technology);
+
+    oldResponse.complete(List.generate(NewsState.pageSize, article));
+    await oldLoad;
+
+    expect(repository.requests, [
+      (category: 'general', query: '', page: 1),
+      (category: 'technology', query: '', page: 1),
+    ]);
+    expect(state.articles, [latest]);
+    expect(state.page, 2);
+    expect(state.hasMore, isFalse);
+    expect(state.isLoading, isFalse);
+  });
+
+  test(
+    'search discards an old pagination response while the search is pending',
+    () async {
+      await loadFullFirstPage();
+      final oldResponse = Completer<List<NewsArticle>>();
+      repository.responses.add(() => oldResponse.future);
+      final oldLoad = state.loadMore();
+
+      final searchResponse = Completer<List<NewsArticle>>();
+      repository.responses.add(() => searchResponse.future);
+      final search = state.searchNews('  flutter  ');
+
+      oldResponse.complete([article(98)]);
+      await oldLoad;
+
+      expect(repository.requests.last, (
+        category: 'general',
+        query: 'flutter',
+        page: 1,
+      ));
+      expect(state.articles, isEmpty);
+      expect(state.page, 1);
+      expect(state.isLoading, isTrue);
+      expect(state.isLoadingMore, isFalse);
+
+      final latest = article(99);
+      searchResponse.complete([latest]);
+      await search;
+      expect(state.articles, [latest]);
+      expect(state.isLoading, isFalse);
+    },
+  );
+
+  test(
+    'late error from an earlier search does not replace the latest result',
+    () async {
+      final oldResponse = Completer<List<NewsArticle>>();
+      repository.responses.add(() => oldResponse.future);
+      final oldSearch = state.searchNews('dart');
+
+      final latest = article(99);
+      repository.respondWith([latest]);
+      await state.searchNews('flutter');
+
+      oldResponse.completeError(StateError('old request failed'));
+      await oldSearch;
+
+      expect(repository.requests.map((request) => request.query), [
+        'dart',
+        'flutter',
+      ]);
+      expect(state.articles, [latest]);
+      expect(state.errorMessage, isNull);
+      expect(state.isLoading, isFalse);
+    },
+  );
 }
