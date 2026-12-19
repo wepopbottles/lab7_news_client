@@ -1,13 +1,15 @@
 import 'dart:collection';
-import 'dart:convert';
 import 'package:flutter/material.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+
+import 'favorites_storage.dart';
 import 'news_article.dart';
 import 'news_category.dart';
 import 'news_repository.dart';
 
 class NewsState extends ChangeNotifier {
   final NewsRepository repository = NewsRepository();
+
+  final _favoritesStorage = const FavoritesStorage();
 
   List<NewsArticle> _articles = [];
 
@@ -140,34 +142,18 @@ class NewsState extends ChangeNotifier {
       _favorites[article.url] = article;
     }
 
-    final prefs = await SharedPreferences.getInstance();
-
-    final savedArticles = _favorites.values.map((article) {
-      return article.toJson();
-    }).toList();
-
-    await prefs.setString(
-      'favorite_articles',
-      jsonEncode(savedArticles),
-    );
+    await _favoritesStorage.save(_favorites.values);
 
     notifyListeners();
   }
 
   Future<void> loadFavorites() async {
-    final prefs = await SharedPreferences.getInstance();
-
-    final savedData = prefs.getString('favorite_articles');
-
-    if (savedData == null) {
+    final savedArticles = await _favoritesStorage.load();
+    if (savedArticles == null) {
       return;
     }
 
-    final List savedArticles = jsonDecode(savedData);
-
-    for (final item in savedArticles) {
-      final article = NewsArticle.fromJson(item);
-
+    for (final article in savedArticles) {
       _favorites[article.url] = article;
     }
 
