@@ -270,4 +270,127 @@ void main() {
       expect(state.isLoading, isFalse);
     },
   );
+
+  group('pagination request counts', () {
+    test('an empty first page prevents a second request', () async {
+      repository.respondWith([]);
+      await state.loadNews();
+      await state.loadMore();
+
+      expect(repository.requestedPages, [1]);
+      expect(state.page, 1);
+      expect(state.articles, isEmpty);
+    });
+
+    test(
+      'a short first page stops loadMore even after advancing the page',
+      () async {
+        repository.respondWith([article(1)]);
+        await state.loadNews();
+        await state.loadMore();
+
+        expect(repository.requestedPages, [1]);
+        expect(state.page, 2);
+        expect(state.hasMore, isFalse);
+      },
+    );
+
+    test('a refresh reopens pagination after the end of the feed', () async {
+      repository.respondWith([]);
+      await state.loadNews();
+      repository.respondWith(List.generate(NewsState.pageSize, article));
+      await state.loadNews(refresh: true);
+      repository.respondWith([article(99)]);
+      await state.loadMore();
+
+      expect(repository.requestedPages, [1, 1, 2]);
+      expect(state.articles.last.url, article(99).url);
+      expect(state.hasMore, isFalse);
+    });
+
+    test(
+      'pending loadMore blocks both another loadMore and a refresh',
+      () async {
+        await loadFullFirstPage();
+        final response = Completer<List<NewsArticle>>();
+        repository.responses.add(() => response.future);
+        final pending = state.loadMore();
+
+        await state.loadMore();
+        await state.loadNews(refresh: true);
+        expect(repository.requestedPages, [1, 2]);
+
+        response.complete([article(99)]);
+        await pending;
+        expect(state.page, 3);
+        expect(state.articles.last.url, article(99).url);
+      },
+    );
+
+    test('a failed first request retries page one exactly once', () async {
+      repository.responses.add(() async => throw StateError('offline'));
+      await state.loadNews();
+      expect(repository.requestedPages, [1]);
+      expect(state.page, 1);
+      expect(state.errorMessage, contains('offline'));
+
+      repository.respondWith([article(99)]);
+      await state.loadNews();
+
+      expect(repository.requestedPages, [1, 1]);
+      expect(state.articles.single.url, article(99).url);
+      expect(state.errorMessage, isNull);
+    });
+
+    test(
+      'deduplication of a full page does not skip the next request',
+      () async {
+        await loadFullFirstPage();
+        repository.respondWith(List.generate(NewsState.pageSize, article));
+        await state.loadMore();
+        expect(state.articles, hasLength(NewsState.pageSize));
+
+        repository.respondWith([article(99)]);
+        await state.loadMore();
+
+        expect(repository.requestedPages, [1, 2, 3]);
+        expect(state.articles, hasLength(NewsState.pageSize + 1));
+      },
+    );
+
+    test(
+      'changing category resets pagination and uses the new category',
+      () async {
+        await loadFullFirstPage();
+        repository.respondWith(
+          List.generate(NewsState.pageSize, (id) => article(id + 100)),
+        );
+        await state.changeCategory(NewsCategory.technology);
+        repository.respondWith([article(999)]);
+        await state.loadMore();
+
+        expect(repository.requests, [
+          (category: 'general', query: '', page: 1),
+          (category: 'technology', query: '', page: 1),
+          (category: 'technology', query: '', page: 2),
+        ]);
+        expect(state.articles.first.url, article(100).url);
+      },
+    );
+
+    test('a search keeps its trimmed query for the next page', () async {
+      repository.respondWith(List.generate(NewsState.pageSize, article));
+      await state.searchNews('  flutter  ');
+      repository.respondWith([]);
+      await state.loadMore();
+      await state.loadMore();
+
+      expect(repository.requests, [
+        (category: 'general', query: 'flutter', page: 1),
+        (category: 'general', query: 'flutter', page: 2),
+      ]);
+      expect(state.page, 2);
+      expect(state.hasMore, isFalse);
+    });
+  });
 }
