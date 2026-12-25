@@ -12,23 +12,23 @@ class NewsState extends ChangeNotifier {
 
   final _favoritesStorage = const FavoritesStorage();
 
-  List<NewsArticle> _articles = [];
+  final _pagination = NewsPagination();
 
   final Map<String, NewsArticle> _favorites = {};
 
-  List<NewsArticle> get articles => UnmodifiableListView(_articles);
+  List<NewsArticle> get articles => _pagination.articles;
   Map<String, NewsArticle> get favorites => UnmodifiableMapView(_favorites);
 
   bool isLoading = false;
   bool isLoadingMore = false;
-  bool hasMore = true;
+  bool get hasMore => _pagination.hasMore;
 
   String? errorMessage;
 
   NewsCategory category = NewsCategory.general;
   String query = '';
 
-  int page = 1;
+  int get page => _pagination.nextPage;
   int _feedGeneration = 0;
 
   static const int pageSize = newsPageSize;
@@ -51,11 +51,10 @@ class NewsState extends ChangeNotifier {
     }
 
     if (refresh) {
-      page = 1;
-      hasMore = true;
+      _pagination.reset();
     }
 
-    await _loadPage(replaceArticles: refresh || page == 1);
+    await _loadPage(replaceArticles: _pagination.isFirstPage);
   }
 
   Future<void> loadMore() async {
@@ -86,7 +85,7 @@ class NewsState extends ChangeNotifier {
       );
 
       if (generation != _feedGeneration) return;
-      _applyPage(result, replaceArticles: replaceArticles);
+      _pagination.applyPage(result, replaceArticles: replaceArticles);
     } catch (e) {
       if (generation != _feedGeneration) return;
       errorMessage = e.toString();
@@ -95,26 +94,6 @@ class NewsState extends ChangeNotifier {
     isLoading = false;
     isLoadingMore = false;
     notifyListeners();
-  }
-
-  void _applyPage(List<NewsArticle> result, {required bool replaceArticles}) {
-    if (replaceArticles) {
-      _articles = List.of(result);
-    } else {
-      for (final article in result) {
-        final alreadyExists = _articles.any((item) => item.url == article.url);
-
-        if (!alreadyExists) {
-          _articles.add(article);
-        }
-      }
-    }
-
-    hasMore = result.length == pageSize;
-
-    if (result.isNotEmpty) {
-      page++;
-    }
   }
 
   Future<void> changeCategory(NewsCategory newCategory) async {
@@ -132,10 +111,10 @@ class NewsState extends ChangeNotifier {
 
   Future<void> _reloadForNewFilter() {
     _feedGeneration++;
-    _articles = [];
+    _pagination.reset(clearArticles: true);
     isLoading = false;
     isLoadingMore = false;
-    return loadNews(refresh: true);
+    return loadNews();
   }
 
   @override
