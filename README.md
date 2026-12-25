@@ -43,7 +43,7 @@ classDiagram
 
 ### Стало
 
-Диаграмма показывает все девять классов, два перечисления и общий размер страницы по коду из `lib/` на коммите `cefa0be` ветки `final/refactored`.
+Диаграмма показывает все десять классов, два перечисления и общий размер страницы по коду из `lib/` на коммите `285233d` ветки `final/refactored`.
 
 ```mermaid
 classDiagram
@@ -66,7 +66,11 @@ classDiagram
     class NewsTab["_NewsTab"] {
         <<enumeration>>
     }
-    class NewsPagination["news_pagination.dart"] {
+    class NewsPagination {
+        +reset()
+        +applyPage()
+    }
+    class PaginationSettings["news_pagination.dart"] {
         newsPageSize
     }
 
@@ -81,16 +85,18 @@ classDiagram
     NewsState --> NewsArticle
     NewsState *-- FavoritesStorage
     NewsState *-- NewsRepository
-    NewsState ..> NewsPagination
+    NewsState *-- NewsPagination : правила пагинации
+    NewsPagination --> NewsArticle
+    NewsPagination ..> PaginationSettings
     NewsRepository *-- NewsApiClient
-    NewsApiClient ..> NewsPagination
+    NewsApiClient ..> PaginationSettings
     NewsApiClient ..> NewsArticle
     FavoritesStorage ..> NewsArticle
 ```
 
-Экран использует типизированные вкладки и категории. `NewsState` обрабатывает страницы ленты общим методом, предоставляет коллекции для чтения и делегирует хранение избранного в `FavoritesStorage`. При смене фильтра состояние сразу запрашивает первую страницу. Номер поколения ленты позволяет игнорировать запоздалые ответы и ошибки. Клиент GNews и состояние используют один размер страницы.
+Экран использует типизированные вкладки и категории. `NewsState` управляет запросами и передаёт полученные страницы в `NewsPagination`. Этот класс хранит статьи и номер следующей страницы, убирает дубли по URL при догрузке и определяет конец ленты. Избранное хранится через `FavoritesStorage`. При смене фильтра состояние сразу запрашивает первую страницу. Номер поколения ленты позволяет игнорировать запоздалые ответы и ошибки. Клиент GNews и `NewsPagination` используют общую константу `newsPageSize`.
 
-[Исходники после рефакторинга](https://github.com/wepopbottles/lab7_news_client/tree/cefa0be113953dd139a0e56578e5153b6d974d57/lib)
+[Исходники после рефакторинга](https://github.com/wepopbottles/lab7_news_client/tree/285233d0dd0e97f274e425aa4d881dc66eb1b985/lib)
 
 ## Запахи кода в исходной версии
 
